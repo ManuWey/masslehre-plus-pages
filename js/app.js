@@ -429,6 +429,15 @@ function sheetImageGallery(sheet){
   return images.map(image=>`<figure class="sheet-image"><img src="${esc(image.src)}" alt="${esc(image.alt||("Abbildung zum Tabellenblatt "+sheet.name))}" loading="lazy" decoding="async"></figure>`).join("");
 }
 
+function updatePrintSummary(sheet,fields){
+  const created=new Date().toLocaleString("de-DE");
+  const inputItems=fields.map(input=>{
+    const value=getValue(sheet.name,input.cell);
+    return `<div class="print-input"><span>${esc(input.label)}</span><strong>${esc(value===null||value===undefined||value===""?"–":display(value))}</strong></div>`;
+  }).join("");
+  const notes=$("#notes").innerHTML.replace(/<details class="notes">/g,'<details class="notes" open>');
+  $("#print-summary").innerHTML=`<header class="print-report-head"><div class="print-brand">Maßlehre+</div><h1>${esc(sheet.name)}</h1><p>Berechnungsübersicht · Datenstand ${esc(state.config.fileVersion)}</p><time>Erstellt am ${esc(created)}</time></header><section class="print-panel"><h2>Eingaben</h2><div class="print-inputs">${inputItems||'<p>Keine Eingaben</p>'}</div></section><section class="print-panel"><h2>Berechnungsergebnisse</h2><div class="print-results">${$("#results").innerHTML}</div>${notes}</section><footer class="print-footer">Maßlehre+ · Berechnung für ${esc(sheet.name)}</footer>`;
+}
 function renderCurrent(){
   const sheet=state.workbook[state.current];if(!sheet)return;
   const book=makeBook();
@@ -441,6 +450,7 @@ function renderCurrent(){
   $("#sheet-images").innerHTML=images;
   $("#image-panel").hidden=!images;
   $("#notes").innerHTML=staticNotes(sheet)+formulaMessages(sheet,book);
+  updatePrintSummary(sheet,fields);
   $("#input-count").textContent=fields.length+" Eingaben";
   $("#formula-count").textContent=sheet.formulaCount||Object.values(sheet.cells).filter(c=>c.formula).length+" Formeln";
   $("#inputs").querySelectorAll("[data-cell]").forEach(el=>{
@@ -505,6 +515,10 @@ async function init(){
     });
     $("#home").addEventListener("click",()=>{$("#calculator").hidden=true;$("#welcome").hidden=false;closeNav();});
     $("#reset").addEventListener("click",()=>{state.values={};renderCurrent();});
+    $("#print-pdf").addEventListener("click",()=>{
+      const sheet=state.workbook[state.current];if(!sheet)return;
+      updatePrintSummary(sheet,visibleInputs(sheet));window.print();
+    });
     $("#load-error").hidden=true;
     if(state.config.navigationSheets.includes("Standard"))await selectSheet("Standard",false);
   }catch(e){$("#load-error").textContent="Die Maßlehre+ konnte nicht gestartet werden: "+e.message;$("#load-error").hidden=false;}
