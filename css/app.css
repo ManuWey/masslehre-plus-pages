@@ -72,6 +72,19 @@ main{max-width:1180px;margin:0 auto;padding:30px 26px 70px}
 .excel-message{padding:9px 11px;border-radius:7px;font-size:12px;font-weight:650}
 .excel-message.warning-red{background:#ffe4e4;border:1px solid #ed8b8b;color:#8f1f1f}
 .excel-message.warning-note{background:#fff4d2;border:1px solid #ead38a;color:#675200}
+.print-summary{display:none}
+.print-report-head{padding-bottom:12px;margin-bottom:16px;border-bottom:2px solid #f5d200}
+.print-brand{font-size:10px;font-weight:750;color:#626e78;letter-spacing:.04em}
+.print-report-head h1{margin:4px 0;font-size:24px;color:#17212b}
+.print-report-head p{margin:0;color:#65717c;font-size:11px}
+.print-report-head time{display:block;margin-top:8px;color:#78838e;font-size:10px}
+.print-panel{margin:0 0 16px}
+.print-panel h2{margin:0 0 8px;padding:7px 9px;background:#f5d200;border-radius:4px;font-size:13px;color:#202020}
+.print-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.print-input{display:flex;justify-content:space-between;gap:12px;padding:6px 2px;border-bottom:1px solid #e6eaee;font-size:11px}
+.print-input span{color:#596672}
+.print-input strong{color:#17212b;text-align:right}
+.print-footer{margin-top:16px;padding-top:7px;border-top:1px solid #dfe4e9;color:#7a858f;font-size:9px}
 .notes{margin-top:14px;color:#5e6974;font-size:12px}
 .notes summary{cursor:pointer;font-weight:700}
 .notes li{margin:7px 0}
@@ -92,3 +105,24 @@ main{max-width:1180px;margin:0 auto;padding:30px 26px 70px}
 .sheet-image{margin:0;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .sheet-image img{display:block;width:100%;height:auto;max-height:560px;object-fit:contain}
 
+
+@page{size:A4;margin:12mm}
+@media print{
+  body{margin:0!important;background:#fff!important;color:#111!important}
+  body>header,body>aside,body>.scrim{display:none!important}
+  body>main{display:block!important;max-width:none!important;margin:0!important;padding:0!important}
+  body>main>:not(#print-summary){display:none!important}
+  #print-summary{display:block!important;position:static!important;width:100%!important;margin:0!important;padding:0!important;color:#111!important;background:#fff!important;font:10pt Arial,sans-serif}
+  #print-summary *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  .print-report-head,.print-panel,.result-row,.result-parallel,.la-result,.excel-message{break-inside:avoid}
+  .print-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .print-results .result-row{grid-template-columns:minmax(150px,.8fr) minmax(210px,1.2fr);padding:6px 0}
+  .print-results .result-parallel{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .print-results .result-value,.print-results .la-measure{min-height:32px;padding:5px 7px}
+  .print-results .result-section-heading,.print-results .result-parallel .result-label,.print-panel h2{background:#f5d200!important}
+  .print-results .result-value{background:#fffbe1!important}
+  .print-results .result-value.near-standard,.print-results .la-measure.near-standard{background:#fff4bd!important}
+  .print-results .result-value.warning-red,.print-results .la-measure.warning-red,.excel-message.warning-red{background:#ffe4e4!important}
+  .print-summary details.notes{display:block!important}
+  .print-summary details.notes>*{display:block!important}
+}
