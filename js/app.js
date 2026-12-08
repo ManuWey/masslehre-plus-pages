@@ -328,6 +328,9 @@ function lightApertureRows(sheet,book){
     return `<article class="la-result"><div class="la-result-head"><h3>${esc(title)}</h3>${tag}</div><div class="la-measures">${measures}</div></article>`;
   }).join("")||`<p class="muted">Für dieses Blatt sind keine Lichtausschnittmaße hinterlegt.</p>`;
 }
+function resultRowMarkup(row,sheet,book){
+  return `<div class="result-row"><div class="result-label">${esc(row.label||"Ergebnis")}</div><div class="result-values">${row.items.map(([addr])=>{const value=book.value(sheet.name,addr),axis=measureAxis(sheet,addr),axisClass=axis==="Breite"?"axis-breite":axis==="Höhe"?"axis-hoehe":"axis-none",tone=conditionalClass(conditionalFill(sheet,addr,value,book));return `<div class="result-value ${axisClass} ${tone}">${axis?`<span class="result-axis">${esc(axis)}</span>`:""}<strong>${esc(display(value))}</strong></div>`;}).join("")}</div></div>`;
+}
 function outputRows(sheet,book){
   const outputFills=new Set(["FFFBE1","FFF7C9","F5F5F5"]);
   const formulas=Object.entries(sheet.cells).filter(([addr,cell])=>{
@@ -354,7 +357,14 @@ function outputRows(sheet,book){
     rows.push({type:"heading",row,label:labelCell.value.trim()});
   }
   rows.sort((a,b)=>a.row-b.row||(a.type==="heading"?-1:1)||(a.items?colNum(a.items[0][0].match(/^([A-Z]+)/)?.[1]||"A"):0)-(b.items?colNum(b.items[0][0].match(/^([A-Z]+)/)?.[1]||"A"):0));
-  return rows.map(row=>row.type==="heading"?`<div class="result-section-heading">${esc(row.label)}</div>`:`<div class="result-row"><div class="result-label">${esc(row.label||"Ergebnis")}</div><div class="result-values">${row.items.map(([addr])=>{const value=book.value(sheet.name,addr),tone=conditionalClass(conditionalFill(sheet,addr,value,book));return `<div class="result-value ${tone}">${measureAxis(sheet,addr)?`<span class="result-axis">${esc(measureAxis(sheet,addr))}</span>`:""}<strong>${esc(display(value))}</strong></div>`;}).join("")}</div></div>`).join("")||`<p class="muted">Für dieses Blatt sind keine Formeln hinterlegt.</p>`;
+  const grouped=[];
+  for(let i=0;i<rows.length;){
+    const row=rows[i];if(row.type!=="result"){grouped.push(row);i++;continue;}
+    const parallel=[row];i++;
+    while(i<rows.length&&rows[i].type==="result"&&rows[i].row===row.row)parallel.push(rows[i++]);
+    grouped.push(parallel.length>1?{type:"parallel",items:parallel}:row);
+  }
+  return grouped.map(row=>row.type==="heading"?`<div class="result-section-heading">${esc(row.label)}</div>`:row.type==="parallel"?`<div class="result-parallel">${row.items.map(item=>resultRowMarkup(item,sheet,book)).join("")}</div>`:resultRowMarkup(row,sheet,book)).join("")||`<p class="muted">Für dieses Blatt sind keine Formeln hinterlegt.</p>`;
 }
 function staticNotes(sheet){
   const items=[];
