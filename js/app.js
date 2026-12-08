@@ -197,11 +197,31 @@ function conditionalFill(sheet,addr,value,book){
   return "";
 }
 function conditionalClass(color){return color==="#F5D200"?"near-standard":color==="#FF0000"?"warning-red":"";}
+function contextualOutputLabel(sheet,row,col){
+  const candidates=[];
+  for(const range of sheet.mergedRanges||[]){
+    const m=range.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/);if(!m)continue;
+    const startCol=colNum(m[1]),endCol=colNum(m[3]),startRow=Number(m[2]),endRow=Number(m[4]);
+    if(endRow!==startRow||startRow>=row||col<startCol||col>endCol)continue;
+    const cell=sheet.cells[m[1]+startRow];
+    if(!cell||cell.formula||typeof cell.value!=="string"||!cell.value.trim()||/^(B|H|Breite|Höhe):?$/i.test(cell.value.trim()))continue;
+    const distance=row-startRow,fill=String(cell.meta?.fill?.fg||"").toUpperCase();
+    if(distance<=2)candidates.push({row:startRow,label:cell.value.trim().replace(/\s+/g," "),priority:2});
+    else if(distance<=12&&new Set(["F5D200","FACA00"]).has(fill))candidates.push({row:startRow,label:cell.value.trim().replace(/\s+/g," "),priority:1});
+  }
+  candidates.sort((a,b)=>b.priority-a.priority||b.row-a.row);
+  return candidates[0]?.label||"";
+}
 function outputMeasureLabel(sheet,addr){
   const match=addr.match(/^([A-Z]+)(\d+)$/);if(!match)return labelFromCell(sheet,addr);
-  const row=Number(match[2]),cells=sheet.cells;
-  const usable=value=>typeof value==="string"&&value.trim()&&!/^(B|H)$/i.test(value.trim());
+  const outputCol=colNum(match[1]),row=Number(match[2]),cells=sheet.cells;
+  const axisOnly=value=>/^(B|H|Breite|Höhe):?$/i.test(String(value||"").trim());
+  const usable=value=>typeof value==="string"&&value.trim()&&!axisOnly(value);
   const direct=cells["B"+row];
+  if(direct&&!direct.formula&&axisOnly(direct.value)){
+    const context=contextualOutputLabel(sheet,row,outputCol);
+    if(context)return context;
+  }
   if(direct&&!direct.formula&&usable(direct.value))return direct.value.trim().replace(/\s+/g," ");
   const merged=(sheet.mergedRanges||[]).flatMap(range=>{
     const m=range.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/);if(!m)return [];
