@@ -93,8 +93,28 @@ function inputType(input,sheetName){
   if(sheetName==="Zylinder Rechner"&&input.cell==="B5")return "select";
   const v=input.validation;
   if(v&&v.type==="list")return "select";
-  if(v&&v.type==="whole")return "number";
+  if(v&&(v.type==="whole"||v.type==="decimal"))return "number";
   return "text";
+}
+function numericValidation(input){
+  const v=input.validation;if(!v||!(v.type==="whole"||v.type==="decimal"))return null;
+  const parse=value=>value!==null&&value!==undefined&&String(value).trim()!==""&&Number.isFinite(Number(value))?Number(value):null;
+  const first=parse(v.formula1),second=parse(v.formula2);let min=null,max=null;
+  if(v.operator==="greaterThan")min=first===null?null:(v.type==="whole"?Math.floor(first)+1:first);
+  else if(v.operator==="greaterThanOrEqual"||v.operator==="between"||(!v.operator&&second!==null))min=first;
+  else if(v.operator==="equal")min=max=first;
+  if(v.operator==="lessThan")max=first===null?null:(v.type==="whole"?Math.ceil(first)-1:first);
+  else if(v.operator==="lessThanOrEqual")max=first;
+  else if(v.operator==="between"||(!v.operator&&second!==null))max=second;
+  return {min,max,first,second,operator:v.operator,integer:v.type==="whole"};
+}
+function numericValidationMessage(bounds){
+  if(bounds.operator==="greaterThan")return `Bitte einen Wert größer als ${bounds.first} eingeben.`;
+  if(bounds.operator==="greaterThanOrEqual")return `Bitte mindestens ${bounds.first} eingeben.`;
+  if(bounds.min!==null&&bounds.max!==null)return `Bitte einen Wert zwischen ${bounds.min} und ${bounds.max} eingeben.`;
+  if(bounds.min!==null)return `Bitte mindestens ${bounds.min} eingeben.`;
+  if(bounds.max!==null)return `Bitte höchstens ${bounds.max} eingeben.`;
+  return "Bitte einen gültigen Zahlenwert eingeben.";
 }
 function getValue(sheet,addr){
   const k=sheet+"!"+addr;
@@ -137,7 +157,7 @@ function inputMarkup(sheet,input){
     const hasSelection=opts.some(o=>String(o)===String(val));
     control=`<select name="${esc(addr)}" aria-label="${esc(label)}" data-cell="${esc(addr)}">${hasSelection?"":`<option value="" disabled selected>Bitte auswählen</option>`}${opts.map(o=>`<option ${String(o)===String(val)?"selected":""} value="${esc(o)}">${esc(o)}</option>`).join("")}</select>`;
   }else{
-    const v=input.validation||{},min=v.type==="whole"&&v.formula1?` min="${esc(v.formula1)}"`:"",max=v.type==="whole"&&v.formula2?` max="${esc(v.formula2)}"`:"",step=v.type==="whole"?"1":"any";
+    const bounds=numericValidation(input),min=bounds?.min!==null&&bounds?.min!==undefined?` min="${bounds.min}"`:"",max=bounds?.max!==null&&bounds?.max!==undefined?` max="${bounds.max}"`:"",step=bounds?.integer?"1":"any";
     control=`<input name="${esc(addr)}" aria-label="${esc(label)}" data-cell="${esc(addr)}" type="${typ==="number"?"number":"text"}" step="${step}"${min}${max} value="${esc(val??"")}" placeholder="Wert eingeben">`;
   }
   return `<label class="field"><span class="field-caption"><span class="field-label">${esc(label)}</span></span>${control}</label>`;
@@ -395,11 +415,11 @@ function renderCurrent(){
   $("#formula-count").textContent=sheet.formulaCount||Object.values(sheet.cells).filter(c=>c.formula).length+" Formeln";
   $("#inputs").querySelectorAll("[data-cell]").forEach(el=>{
     el.addEventListener("change",()=>{
-      const input=fields.find(field=>field.cell===el.dataset.cell),validation=input?.validation,value=el.value;
-      if(validation?.type==="whole"&&value!==""){
-        const number=Number(value),min=Number(validation.formula1),max=Number(validation.formula2);
-        if(!Number.isInteger(number)||number<min||number>max){
-          el.setCustomValidity(`Bitte eine ganze Zahl zwischen ${min} und ${max} eintragen.`);el.reportValidity();el.value=getValue(sheet.name,el.dataset.cell)??"";return;
+      const input=fields.find(field=>field.cell===el.dataset.cell),bounds=numericValidation(input),value=el.value;
+      if(bounds&&value!==""){
+        const number=Number(value),invalid=!Number.isFinite(number)||(bounds.integer&&!Number.isInteger(number))||(bounds.min!==null&&number<bounds.min)||(bounds.max!==null&&number>bounds.max);
+        if(invalid){
+          el.setCustomValidity(numericValidationMessage(bounds));el.reportValidity();el.value=getValue(sheet.name,el.dataset.cell)??"";return;
         }
       }
       el.setCustomValidity("");setValue(sheet.name,el.dataset.cell,value);
